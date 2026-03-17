@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MarketPro - نظام مبيعات احترافي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛒</text></svg>">
+    <style>
+        body { 
+            font-family: Cairo, sans-serif; 
+            background: #020617;
+            color: #f8fafc; 
+            overflow: hidden; 
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+        }
+        #bg-layer {
+            position: fixed;
+            inset: -50px;
+            background: url('/bg.png') no-repeat center center;
+            background-size: cover;
+            z-index: -2;
+            transition: transform 0.1s ease-out;
+        }
+        #bg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(0.5px);
+            z-index: -1;
+        }
+        .glass { background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; box-shadow: 0 20px 50px -10px rgba(0,0,0,0.8); }
+        .pos-grid { 
+            display: grid; 
+            grid-template-columns: 1fr 400px; 
+            gap: 1.25rem; 
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        .product-list-container {
+            height: 100%;
+            overflow-y: auto;
+            padding-right: 8px;
+            scroll-behavior: smooth;
+        }
+        .category-btn { transition: all 0.2s ease; border: 1px solid rgba(255,255,255,0.05); white-space: nowrap; }
+        .category-btn:hover { background: rgba(255,255,255,0.05); }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(239, 68, 68, 0.3); border-radius: 10px; }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+        .product-card { 
+            background: rgba(30, 41, 59, 0.4); 
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .product-card:hover { 
+            transform: translateY(-4px); 
+            background: rgba(30, 41, 59, 0.7);
+            border-color: rgba(239, 68, 68, 0.4);
+            box-shadow: 0 12px 24px -8px rgba(0,0,0,0.5);
+        }
+        #search-input::placeholder { color: rgba(255,255,255,0.3); }
+    </style>
+</head>
+<body class="p-4 md:p-6" onmousemove="handleParallax(event)">
+    <div id="bg-layer"></div>
+    <div id="bg-overlay"></div>
+
+    <!-- Header -->
+    <header class="flex justify-between items-center mb-6 glass p-4">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-3">
+                <div class="bg-red-600 p-2 rounded-xl shadow-lg shadow-red-600/20">
+                    <i data-lucide="shopping-cart" class="text-white"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold tracking-tight">Market<span class="text-red-500">Pro</span> <span class="text-[10px] text-gray-500 font-normal">v1.1</span></h1>
+            </div>
+            
+            <nav class="hidden md:flex gap-2">
+                <button onclick="switchTab('pos')" id="btn-pos" class="px-4 py-2 rounded-xl border border-transparent hover:bg-white/5 transition-all flex items-center gap-2 tab-active">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i> جهاز الكاشير
+                </button>
+                <button onclick="switchTab('inventory')" id="btn-inventory" class="px-4 py-2 rounded-xl border border-transparent hover:bg-white/5 transition-all flex items-center gap-2">
+                    <i data-lucide="box" class="w-4 h-4"></i> المخزن
+                </button>
+                <button onclick="switchTab('reports')" id="btn-reports" class="px-4 py-2 rounded-xl border border-transparent hover:bg-white/5 transition-all flex items-center gap-2">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> التقارير
+                </button>
+            </nav>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <div class="glass px-4 py-2 flex items-center gap-4">
+                <div class="text-center">
+                    <p class="text-[10px] text-gray-400">إجمالي المبيعات</p>
+                    <p class="font-bold text-sm text-red-500" id="stat-sales">0.00</p>
+                </div>
+                <div class="w-px h-8 bg-white/10"></div>
+                <div class="text-center">
+                    <p class="text-[10px] text-gray-400">صافي الربح</p>
+                    <p class="font-bold text-sm text-emerald-500" id="stat-profit">0.00</p>
+                </div>
+            </div>
+            <div class="text-left hidden lg:block">
+                <p class="text-xs text-gray-400">مرحباً بك</p>
+                <p class="font-bold text-sm">أحمد حمدي</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- POS VIEW -->
+    <main id="view-pos" class="main-content">
+        <div class="pos-grid">
+            <div class="flex flex-col gap-4 min-h-0">
+                <div class="glass p-4 flex gap-4 items-center border-white/10 bg-black/40">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="absolute right-5 top-1/2 -translate-y-1/2 text-red-500 w-6 h-6"></i>
+                        <input type="text" id="search-input" oninput="filterProducts()" onkeydown="handleSearchKey(event)" placeholder="ابحث باسم المنتج أو الباركود (Enter للإضافة)..." class="w-full bg-black/60 border-2 border-white/20 rounded-2xl py-3.5 pr-14 pl-6 text-xl font-bold text-white focus:border-red-600 focus:ring-8 focus:ring-red-600/5 transition-all outline-none" autofocus />
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto custom-scrollbar pb-1 max-w-[400px]" id="category-filters"></div>
+                </div>
+                <div class="product-list-container custom-scrollbar" id="product_list_scroll">
+                    <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-12" id="product_list"></div>
+                </div>
+            </div>
+
+            <div class="glass flex flex-col min-h-0 overflow-hidden border-white/10 shadow-2xl flex-shrink-0">
+                <div class="p-4 pb-3 flex justify-between items-center border-b border-white/5 bg-white/5">
+                    <h2 class="text-base font-bold flex items-center gap-2">
+                        <i data-lucide="list-ordered" class="text-red-500 w-4 h-4"></i> فاتورة المبيعات
+                    </h2>
+                    <button class="text-[10px] text-gray-400 hover:text-red-400 font-bold" onclick="clearCart()">مسح الكل</button>
+                </div>
+                
+                <div class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2" id="cart_items"></div>
+                
+                <div class="p-4 bg-slate-900/90 border-t border-white/10 space-y-3 flex-shrink-0">
+                    <div class="flex justify-between items-center text-gray-400 text-[10px] mb-1">
+                        <span>الإجمالي الفرعي:</span>
+                        <span id="subtotal" class="font-bold text-white">0.00 ج.م</span>
+                    </div>
+                    
+                    <div class="bg-black/60 p-3 rounded-2xl border border-white/10 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-300">النقدي:</span>
+                            <div class="relative">
+                                <input type="number" id="cash-input" oninput="updateChange()" placeholder="0.00" class="w-24 bg-slate-800 border-2 border-white/10 rounded-xl py-1.5 px-3 text-left font-black text-emerald-400 outline-none focus:border-emerald-500/50 transition-all">
+                                <span class="absolute left-2 top-1.5 text-[8px] text-gray-500 font-bold">ج.م</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center border-t border-white/5 pt-2">
+                            <span class="text-emerald-500 font-extrabold text-xs">باقي الزبون:</span>
+                            <span id="change-result" class="font-black text-xl text-emerald-400">0.00 ج.م</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center bg-red-600/30 p-4 rounded-2xl border border-red-500/40">
+                        <span class="font-bold text-xs">المطلوب سداده:</span>
+                        <span class="text-2xl font-black text-white" id="total_price">0.00 ج.م</span>
+                    </div>
+                    
+                    <button class="w-full bg-red-600 hover:bg-red-700 py-4 rounded-2xl font-black text-xl shadow-xl shadow-red-600/30 active:scale-95 transition-all flex items-center justify-center gap-3 border-t-2 border-white/20" id="checkout_btn">
+                        إتمام العملية ✅
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- INVENTORY VIEW -->
+    <main id="view-inventory" class="hidden h-[calc(100vh-180px)] overflow-y-auto custom-scrollbar">
+        <div class="glass p-6">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold">إدارة المخزن والمنتجات</h2>
+                <button onclick="toggleModal('modal-add', true)" class="bg-red-600 px-6 py-2.5 rounded-xl font-bold flex items-center gap-2">
+                    <i data-lucide="plus" class="w-5 h-5"></i> إضافة منتج جديد
+                </button>
+            </div>
+            <table class="w-full text-right">
+                <thead class="bg-white/5"><tr><th class="p-4">الباركود</th><th class="p-4">اسم المنتج</th><th class="p-4">سعر الشراء</th><th class="p-4">سعر البيع</th><th class="p-4">المخزون</th><th class="p-4">الربح المتوقع</th></tr></thead>
+                <tbody id="inventory_table"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- REPORTS VIEW -->
+    <main id="view-reports" class="hidden h-[calc(100vh-180px)] overflow-y-auto custom-scrollbar">
+        <div class="glass p-6">
+            <h2 class="text-2xl font-bold mb-8">سجل المبيعات والتقارير</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white/5 p-6 rounded-2xl border border-white/5"><p class="text-gray-400 mb-1">إجمالي العمليات</p><p class="text-3xl font-black" id="rep-total-orders">0</p></div>
+                <div class="bg-white/5 p-6 rounded-2xl border border-white/5"><p class="text-gray-400 mb-1">المبيعات المتوقعة</p><p class="text-3xl font-black text-red-500" id="rep-total-sales">0.00</p></div>
+                <div class="bg-white/5 p-6 rounded-2xl border border-white/5 text-emerald-500"><p class="text-gray-400 mb-1">إجمالي الأرباح</p><p class="text-3xl font-black" id="rep-total-profit">0.00</p></div>
+            </div>
+            <table class="w-full text-right">
+                <thead class="bg-white/5"><tr><th class="p-4">رقم العملية</th><th class="p-4">التاريخ والوقت</th><th class="p-4">الإجمالي</th><th class="p-4">الربح</th><th class="p-4">الحالة</th></tr></thead>
+                <tbody id="reports_table"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- ADD MODAL -->
+    <div id="modal-add" class="modal">
+        <div class="glass p-8 w-full max-w-lg shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6">إضافة صنف جديد</h2>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4"><input type="text" id="p-barcode" placeholder="الباركود" class="bg-slate-900 border border-white/10 p-3 rounded-xl"><input type="text" id="p-category" placeholder="التصنيف" class="bg-slate-900 border border-white/10 p-3 rounded-xl"></div>
+                <input type="text" id="p-name" placeholder="اسم المنتج" class="w-full bg-slate-900 border border-white/10 p-3 rounded-xl">
+                <div class="grid grid-cols-3 gap-4"><input type="number" id="p-cost" placeholder="الشرا" class="bg-slate-900 border border-white/10 p-3 rounded-xl"><input type="number" id="p-price" placeholder="البيع" class="bg-slate-900 border border-white/10 p-3 rounded-xl"><input type="number" id="p-stock" placeholder="الكمية" class="bg-slate-900 border border-white/10 p-3 rounded-xl"></div>
+                <div class="flex gap-4 pt-4"><button onclick="saveProduct()" class="flex-1 bg-red-600 py-3 rounded-xl font-bold">حفظ</button><button onclick="toggleModal('modal-add', false)" class="flex-1 bg-white/5 py-3 rounded-xl">إلغاء</button></div>
+            </div>
+        </div>
+    </div>
+    <div id="modal-success" class="modal">
+        <div class="glass p-8 w-full max-w-sm shadow-2xl text-center">
+            <div class="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="check-circle" class="text-emerald-500 w-10 h-10"></i>
+            </div>
+            <h2 class="text-xl font-bold mb-2">تمت العملية بنجاح!</h2>
+            <p class="text-gray-400 mb-6" id="success-msg"></p>
+            <button onclick="toggleModal('modal-success', false)" class="w-full bg-emerald-600 py-3 rounded-xl font-bold">موافق</button>
+        </div>
+    </div>
+
+    <script>
+        let products = []; let cart = []; let activeCategory = 'all';
+        async function init() { lucide.createIcons(); await refreshData(); }
+        async function refreshData() {
+            try {
+                const prodRes = await fetch('/api/products');
+                if (!prodRes.ok) throw new Error('Server error');
+                products = await prodRes.json();
+                
+                const statsRes = await fetch('/api/stats');
+                const stats = await statsRes.json();
+                document.getElementById('stat-sales').innerText = stats.sales;
+                document.getElementById('stat-profit').innerText = stats.profit;
+                
+                // Build categories list
+                const categories = ['all', ...new Set(products.map(p => p.category))];
+                const filterContainer = document.getElementById('category-filters');
+                filterContainer.innerHTML = categories.map(cat => `
+                    <button onclick="filterByCategory('${cat}')" class="px-5 py-2.5 rounded-xl border border-white/10 text-sm font-bold transition-all ${activeCategory === cat ? 'bg-red-600 text-white border-red-600 shadow-lg shadow-red-600/20' : 'bg-white/5 hover:bg-white/10 text-gray-400'}">
+                        ${cat === 'all' ? 'الكل' : cat}
+                    </button>
+                `).join('');
+
+                renderProducts(); renderInventory();
+            } catch (err) {
+                console.error(err);
+                // alert('خطأ في الاتصال بالسيرفر! تأكد من تشغيل ملف .bat');
+            }
+        }
+        
+        function switchTab(tab) {
+            ['pos', 'inventory', 'reports'].forEach(t => {
+                document.getElementById('view-'+t).classList.add('hidden');
+                document.getElementById('btn-'+t).classList.remove('tab-active');
+            });
+            document.getElementById('view-'+tab).classList.remove('hidden');
+            document.getElementById('btn-'+tab).classList.add('tab-active');
+            if(tab === 'reports') renderReports();
+        }
+        function toggleModal(id, show) { document.getElementById(id).style.display = show ? 'flex' : 'none'; }
+        async function saveProduct() {
+            const data = { barcode: document.getElementById('p-barcode').value, name: document.getElementById('p-name').value, price: document.getElementById('p-price').value, cost: document.getElementById('p-cost').value, stock: document.getElementById('p-stock').value, category: document.getElementById('p-category').value };
+            await fetch('/api/products', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            toggleModal('modal-add', false); refreshData();
+        }
+        
+        function filterByCategory(cat) {
+            activeCategory = cat;
+            renderProducts(); 
+            const btns = document.querySelectorAll('#category-filters button');
+            btns.forEach(b => {
+                const isMatch = (cat === 'all' && b.innerText.trim() === 'الكل') || b.innerText.trim() === cat;
+                b.className = `px-5 py-2.5 rounded-xl border border-white/10 text-sm font-bold transition-all ${isMatch ? 'bg-red-600 text-white border-red-600 shadow-lg shadow-red-600/20' : 'bg-white/5 hover:bg-white/10 text-gray-400'}`;
+            });
+        }
+
+        function filterProducts() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            renderProducts(query);
+        }
+
+        function handleSearchKey(e) {
+            if (e.key === 'Enter') {
+                const query = e.target.value.trim().toLowerCase();
+                if (!query) return;
+                
+                // First try exact barcode or name
+                const exactMatch = products.find(p => p.barcode === query || p.name.toLowerCase() === query);
+                if (exactMatch) {
+                    addToCart(exactMatch.id);
+                    e.target.value = '';
+                    filterProducts();
+                    return;
+                }
+                
+                // Then try fuzzy search (contains)
+                const partialMatches = products.filter(p => p.name.toLowerCase().includes(query) || p.barcode.includes(query));
+                if (partialMatches.length === 1) {
+                    addToCart(partialMatches[0].id);
+                    e.target.value = '';
+                    filterProducts();
+                } else if (partialMatches.length > 0) {
+                    // Show only matches
+                    renderProducts(query);
+                } else {
+                    alert('عذراً، المنتج غير موجود!');
+                }
+            }
+        }
+
+        function getCategoryImage(cat) {
+            if (cat === 'ألبان') return '/cat_dairy.png';
+            if (cat === 'سناكس') return '/cat_snacks.png';
+            if (cat === 'مشروبات') return 'linear-gradient(45deg, #0ea5e9, #3b82f6)';
+            if (cat === 'بقوليات') return 'linear-gradient(45deg, #f59e0b, #d97706)';
+            if (cat === 'منظفات') return 'linear-gradient(45deg, #10b981, #059669)';
+            if (cat === 'مجمدات') return 'linear-gradient(45deg, #6366f1, #4f46e5)';
+            return 'linear-gradient(45deg, #64748b, #475569)';
+        }
+
+        function renderProducts(query = '') {
+            const searchInput = document.getElementById('search-input');
+            const q = query || searchInput.value.toLowerCase();
+            
+            const filtered = products.filter(p => {
+                const matchSearch = p.name.toLowerCase().includes(q) || p.barcode.includes(q);
+                const matchCat = activeCategory === 'all' || p.category === activeCategory;
+                return matchSearch && matchCat;
+            });
+
+            document.getElementById('product_list').innerHTML = filtered.map(p => {
+                const bg = getCategoryImage(p.category);
+                const isImage = bg.startsWith('/');
+                
+                return `
+                <div class="glass product-card cursor-pointer group" onclick="addToCart(${p.id})">
+                    <div class="relative h-32 overflow-hidden rounded-t-xl bg-white/5">
+                        ${isImage ? 
+                            `<img src="${bg}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />` : 
+                            `<div class="w-full h-full flex items-center justify-center" style="background: ${bg}">
+                                <i data-lucide="package" class="w-10 h-10 text-white/50"></i>
+                             </div>`
+                        }
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                        <span class="absolute bottom-2 right-2 bg-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">${p.category}</span>
+                    </div>
+                    <div class="p-3">
+                        <h3 class="font-bold text-sm mb-1 truncate text-white/90">${p.name}</h3>
+                        <div class="flex justify-between items-center mt-2">
+                            <span class="text-red-500 font-extrabold text-lg">${p.price} <small class="text-[10px] font-normal">ج.م</small></span>
+                            <div class="w-8 h-8 rounded-lg bg-red-600/10 flex items-center justify-center group-hover:bg-red-600 transition-all border border-red-500/20">
+                                <i data-lucide="plus" class="w-4 h-4 text-red-500 group-hover:text-white"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+        function renderInventory() {
+            document.getElementById('inventory_table').innerHTML = products.map(p => `
+                <tr class="border-b border-white/5 hover:bg-white/5"><td class="p-4">${p.barcode}</td><td class="p-4 font-bold">${p.name}</td><td class="p-4">${p.cost}</td><td class="p-4 text-red-500 font-bold">${p.price}</td><td class="p-4">${p.stock}</td><td class="p-4 text-emerald-500">${((p.price - p.cost) * p.stock).toFixed(2)}</td></tr>`).join('');
+        }
+        async function renderReports() {
+            const data = await (await fetch('/api/reports')).json();
+            document.getElementById('reports_table').innerHTML = data.map(r => `
+                <tr class="border-b border-white/5"><td class="p-4">#${r.id}</td><td class="p-4">${r.created_at}</td><td class="p-4 text-red-500">${r.total.toFixed(2)}</td><td class="p-4 text-emerald-500">${r.profit.toFixed(2)}</td><td class="p-4">مكتمل ✅</td></tr>`).join('');
+            const stats = await (await fetch('/api/stats')).json();
+            document.getElementById('rep-total-orders').innerText = stats.orders;
+            document.getElementById('rep-total-sales').innerText = stats.sales + ' ج.م';
+            document.getElementById('rep-total-profit').innerText = stats.profit + ' ج.م';
+        }
+        function addToCart(pid) {
+            const p = products.find(x => x.id === pid);
+            const inCart = cart.find(x => x.id === pid);
+            if(inCart) inCart.quantity++; else cart.push({...p, quantity: 1});
+            renderCart();
+        }
+        function renderCart() {
+            document.getElementById('cart_items').innerHTML = cart.map((item, idx) => `
+                <div class="flex flex-col bg-white/5 p-3 rounded-xl border border-white/5 group hover:bg-white/10 transition-all">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-sm text-white/90 leading-tight flex-1">${item.name}</h4>
+                        <button onclick="updateQty(${idx}, -${item.quantity})" class="text-gray-500 hover:text-red-500 transition-colors">
+                            <i data-lucide="x-circle" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-1 bg-black/40 rounded-lg p-1 border border-white/5">
+                            <button onclick="updateQty(${idx}, -1)" class="w-8 h-8 rounded-md bg-white/5 hover:bg-red-600 flex items-center justify-center font-bold text-lg transition-all">-</button>
+                            <input type="number" value="${item.quantity}" onchange="setQty(${idx}, this.value)" class="w-10 bg-transparent text-center font-bold text-sm outline-none">
+                            <button onclick="updateQty(${idx}, 1)" class="w-8 h-8 rounded-md bg-white/5 hover:bg-red-600 flex items-center justify-center font-bold text-lg transition-all">+</button>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] text-gray-500 line-through">${(item.price * item.quantity).toFixed(2)}</p>
+                            <p class="text-sm font-black text-red-500">${(item.price * item.quantity).toFixed(2)} <span class="text-[8px] font-normal">ج.م</span></p>
+                        </div>
+                    </div>
+                </div>`).join('');
+            lucide.createIcons();
+            const total = cart.reduce((a, i) => a + (i.price * i.quantity), 0);
+            document.getElementById('subtotal').innerText = total.toFixed(2) + ' ج.م';
+            document.getElementById('total_price').innerText = total.toFixed(2) + ' ج.م';
+            updateChange();
+        }
+        function updateChange() {
+            const total = cart.reduce((a, i) => a + (i.price * i.quantity), 0);
+            const received = parseFloat(document.getElementById('cash-input').value) || 0;
+            const change = received - total;
+            document.getElementById('change-result').innerText = (change >= 0 ? change.toFixed(2) : '0.00') + ' ج.م';
+            document.getElementById('change-result').className = change >= 0 ? "font-black text-emerald-500" : "font-black text-red-400";
+        }
+        function updateQty(idx, d) { cart[idx].quantity += d; if(cart[idx].quantity <= 0) cart.splice(idx, 1); renderCart(); }
+        function setQty(idx, val) { cart[idx].quantity = parseInt(val) || 1; if(cart[idx].quantity <= 0) cart.splice(idx, 1); renderCart(); }
+        function clearCart() { cart = []; renderCart(); }
+        document.getElementById('checkout_btn').onclick = async () => {
+            if(cart.length === 0) return alert('السلة فارغة!');
+            const total = cart.reduce((a, i) => a + (i.price * i.quantity), 0);
+            const resData = await (await fetch('/api/checkout', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({items: cart, total: total}) 
+            })).json();
+            
+            if(resData.success) { 
+                const received = parseFloat(document.getElementById('cash-input').value) || 0;
+                const change = received - total;
+                document.getElementById('success-msg').innerHTML = `إجمالي الفاتورة: <b>${total.toFixed(2)}</b><br>الباقي للزبون: <b class="text-emerald-500 text-xl">${(change >= 0 ? change.toFixed(2) : '0.00')} ج.م</b>`;
+                toggleModal('modal-success', true);
+                clearCart(); 
+                document.getElementById('cash-input').value = '';
+                document.getElementById('change-result').innerText = '0.00 ج.م';
+                refreshData(); 
+            }
+        }
+        function handleParallax(e) {
+            const moveX = (e.clientX - window.innerWidth / 2) / 50;
+            const moveY = (e.clientY - window.innerHeight / 2) / 50;
+            document.getElementById('bg-layer').style.transform = `translate(${moveX}px, ${moveY}px) scale(1.1)`;
+        }
+        init();
+    </script>
+</body>
+</html>
